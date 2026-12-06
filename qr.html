@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مولّد QR Code</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#667085;--bd:#e2e5ea;--pr:#2563eb;--bad:#dc2626;--warn:#d97706;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1f26;--tx:#e8ebf0;--mu:#9aa4b2;--bd:#2c333d;--pr:#5b8def;--bad:#f87171;--warn:#fbbf24;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;line-height:1.6}
+main{max-width:900px;margin:0 auto;padding:16px}
+.top{display:flex;gap:12px;align-items:center;margin:4px 0 16px;padding:16px;border-radius:16px;background:linear-gradient(135deg,var(--pr),#1e40af);color:#fff}
+.top h1{margin:0;font-size:22px}.top p{margin:2px 0 0;font-size:13px;color:rgba(255,255,255,.88)}
+.logo{font-size:30px;background:rgba(255,255,255,.18);border-radius:12px;width:52px;height:52px;display:grid;place-items:center;flex:none}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(16,24,40,.07);margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mu);margin:8px 0 4px}
+textarea,select{width:100%;border:1px solid var(--bd);border-radius:8px;padding:10px;background:var(--bg);color:var(--tx);font:inherit;font-size:14px}
+textarea{min-height:130px;resize:vertical;direction:ltr;text-align:left;font-family:ui-monospace,Consolas,monospace}
+textarea:focus,select:focus{outline:2px solid var(--pr);outline-offset:1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;background:var(--pr);color:#fff;font-weight:600;margin-top:10px;transition:.15s}
+button:hover{filter:brightness(1.1)}button:active{transform:scale(.97)}
+button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+button.sm{margin-top:6px;padding:5px 10px;font-size:13px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.msg{font-size:13px;color:var(--mu);min-height:20px;margin-top:6px}
+.warnbox{background:rgba(217,119,6,.12);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;margin-top:8px;direction:ltr;text-align:left;word-break:break-all}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.item{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;text-align:center;break-inside:avoid}
+.item canvas{width:100%;max-width:170px;height:auto;background:#fff;border-radius:6px;image-rendering:pixelated}
+.cap{font-family:ui-monospace,Consolas,monospace;font-size:13px;direction:ltr;margin-top:4px;word-break:break-all}
+.cnt{font-weight:700}
+@media print{
+  body{background:#fff;color:#000}
+  .top,.card.noprint,.noprint,.item button{display:none!important}
+  .item{border:1px solid #bbb;box-shadow:none}
+  .grid{grid-template-columns:repeat(4,1fr)}
+}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><div class="logo">🔳</div><div><h1>مولّد QR Code</h1><p>الصقي أكواد الشحنات (كود في كل سطر) وهيطلعلك QR لكل كود في نفس الوقت.</p></div></header>
+
+<div class="card noprint">
+  <label for="txt">الأكواد (كود في كل سطر)</label>
+  <textarea id="txt" spellcheck="false" placeholder="PH94926674079E&#10;PH94926674080E&#10;PH94926674081E"></textarea>
+  <div class="two">
+    <div><label for="sz">حجم الصورة (بكسل)</label><select id="sz"><option>256</option><option selected>512</option><option>1024</option></select></div>
+    <div><label for="ec">دقة التصحيح</label><select id="ec"><option value="L">L - منخفضة</option><option value="M" selected>M - متوسطة</option><option value="Q">Q - عالية</option><option value="H">H - الأعلى</option></select></div>
+  </div>
+  <div id="warn"></div>
+  <div class="msg" id="msg"></div>
+</div>
+
+<div id="res" style="display:none">
+  <div class="card noprint row" style="justify-content:space-between">
+    <span>عدد الأكواد: <span class="cnt" id="cnt">0</span></span>
+    <div class="row">
+      <button id="zip" style="margin-top:0">⬇️ حمّل الكل (ZIP)</button>
+      <button class="sec" id="prt" style="margin-top:0">🖨️ اطبع</button>
+      <button class="sec" id="clr" style="margin-top:0">مسح</button>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var txt=$("txt"),msg=$("msg"),grid=$("grid"),items=[];
+qrcode.stringToBytes=function(s){return Array.prototype.slice.call(new TextEncoder().encode(s));};
+function say(t,bad){msg.textContent=t||"";msg.style.color=bad?"var(--bad)":"";}
+function parse(){
+  var seen={},out=[];
+  txt.value.split(/[\r\n,;\s]+/).forEach(function(x){x=x.trim().toUpperCase();if(x&&!seen[x]){seen[x]=1;out.push(x);}});
+  return out;
+}
+function make(v,ec,size){
+  var q=qrcode(0,ec);q.addData(v,"Byte");q.make();
+  var n=q.getModuleCount(),quiet=4,tot=n+quiet*2,cell=Math.max(1,Math.floor(size/tot)),px=cell*tot;
+  var c=document.createElement("canvas");c.width=c.height=px;
+  var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,px,px);g.fillStyle="#000";
+  for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(q.isDark(r,k))g.fillRect((k+quiet)*cell,(r+quiet)*cell,cell,cell);
+  return c;
+}
+function fname(v){return v.replace(/[^A-Za-z0-9_-]/g,"_")+".png";}
+function dl(c,name){var a=document.createElement("a");a.download=name;a.href=c.toDataURL("image/png");document.body.appendChild(a);a.click();a.remove();}
+function draw(){
+  var list=parse(),bad=[],ec=$("ec").value,size=+$("sz").value;
+  grid.innerHTML="";items=[];$("warn").innerHTML="";
+  if(!list.length){$("res").style.display="none";say("");return;}
+  if(list.length>300){say("الحد الأقصى 300 كود في المرة. قلّلي العدد.",1);$("res").style.display="none";return;}
+  list.forEach(function(v){
+    if(!/^P[A-Z0-9]{12}E$/.test(v))bad.push(v);
+    var c;try{c=make(v,ec,size);}catch(e){bad.push(v);return;}
+    items.push({v:v,c:c});
+    var d=document.createElement("div");d.className="item";
+    d.appendChild(c);
+    var cap=document.createElement("div");cap.className="cap";cap.textContent=v;d.appendChild(cap);
+    var b=document.createElement("button");b.className="sec sm";b.textContent="⬇️ PNG";b.onclick=function(){dl(c,fname(v));};d.appendChild(b);
+    grid.appendChild(d);
+  });
+  $("cnt").textContent=items.length;
+  $("res").style.display=items.length?"block":"none";
+  if(bad.length){$("warn").innerHTML="";var w=document.createElement("div");w.className="warnbox";w.textContent="⚠️ أكواد شكلها مش بنفس النمط (يبدأ بـ P وينتهي بـ E وطوله 14 حرف/رقم): "+bad.join(" ، ");$("warn").appendChild(w);}
+  say("");
+}
+txt.addEventListener("input",draw);$("sz").onchange=draw;$("ec").onchange=draw;
+$("prt").onclick=function(){window.print();};
+$("clr").onclick=function(){txt.value="";draw();txt.focus();};
+$("zip").onclick=function(){
+  if(!items.length)return;
+  if(items.length===1){dl(items[0].c,fname(items[0].v));return;}
+  if(typeof JSZip==="undefined"){say("مكتبة الـ ZIP متحمّلتش. جرّبي تنزّلي كل صورة لوحدها.",1);return;}
+  var z=new JSZip(),btn=$("zip");btn.disabled=true;say("بجهّز الملف...");
+  Promise.all(items.map(function(it){return new Promise(function(res){it.c.toBlob(function(b){z.file(fname(it.v),b);res();},"image/png");});}))
+  .then(function(){return z.generateAsync({type:"blob"});})
+  .then(function(blob){var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="qr-codes.zip";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},2000);say("اتحمّل الملف.");})
+  .catch(function(){say("حصلت مشكلة في عمل الـ ZIP.",1);})
+  .then(function(){btn.disabled=false;});
+};
+if(location.hash.length>1){try{txt.value=decodeURIComponent(location.hash.slice(1)).split(",").join("\n");}catch(e){}}
+draw();
+})();
+</script>
+</body>
+</html>
