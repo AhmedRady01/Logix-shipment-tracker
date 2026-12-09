@@ -67,6 +67,7 @@ textarea:focus,input:focus,select:focus{outline:2px solid var(--pr);outline-offs
 .mc h2{font-family:ui-monospace,Consolas,monospace;direction:ltr;text-align:right;font-size:18px}
 .toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:60}
 .toast.on{opacity:1;transform:translateX(-50%)}
+button:disabled{opacity:.5;cursor:not-allowed}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
@@ -122,6 +123,7 @@ textarea:focus,input:focus,select:focus{outline:2px solid var(--pr);outline-offs
     <button class="sec" id="bCopyN">🔢 انسخ الأرقام بس</button>
     
     <button class="sec" id="bQr" onclick="window.open('qr.html','_blank','noopener')">🔳 مولّد QR Code</button>
+    <button class="sec" id="bBack" disabled>↩️ تراجع</button>
     <button class="sec" id="bUndo">امسح كل سجل اللي طلع</button>
     <button class="sec" id="bExport">💾 نسخة احتياطية</button>
     <button class="sec" id="bImport">📥 استرجاع</button>
@@ -140,6 +142,7 @@ textarea:focus,input:focus,select:focus{outline:2px solid var(--pr);outline-offs
 var KEY="shipments_v1", st={exp:{},sent:{}}, armed=false;
 try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.exp&&p.sent)st=p;}}catch(e){}
 st.hist=[];
+var H=[];
 var TTL=172800000;
 function mig(o){Object.keys(o).forEach(function(k){if(typeof o[k]==="string")o[k]={g:o[k],m:"",d:""};if(!o[k].t)o[k].t=Date.now();});return o;}
 function purge(){var n=Date.now(),c=0;["exp","sent"].forEach(function(w){Object.keys(st[w]).forEach(function(k){if(n-st[w][k].t>TTL){delete st[w][k];c++;}});});if(st.gnt&&n-st.gnt>TTL){st.gn="";st.gnt=0;$("gn").value="";}if(c)save();return c;}
@@ -204,16 +207,19 @@ function msg(id,t){$(id).textContent=t;}
 function doExp(){
   var r=parse($("exp").value);
   if(!r.length){msg("mExp","مفيش أرقام اتقرت. اكتب رقم الشحنة والمحافظة.");return;}
-  var gv=gs.value,mv=Array.prototype.slice.call(ms.querySelectorAll("input:checked")).map(function(c){return c.value==="__o"?$("mrkT").value.trim():c.value;}).filter(Boolean).join(" + "),dv=$("dt").value,add=0,seen={},dup=0;r.forEach(function(x){if(x.n in st.exp){dup++;return;}add++;st.exp[x.n]={g:gv,m:mv,d:dv,t:Date.now(),nt:""};});
-  save();$("exp").value="";msg("mExp","اتسجل "+add+" شحنة جديدة من "+r.length+(dup?" — اتجاهلت "+dup+" رقم مكرر وفضل القديم":"")+(window._rej?" — اتجاهلت "+window._rej+" رقم بصيغة غلط":"")+".");render();
+  snap("تسجيل DEA");var gv=gs.value,mv=Array.prototype.slice.call(ms.querySelectorAll("input:checked")).map(function(c){return c.value==="__o"?$("mrkT").value.trim():c.value;}).filter(Boolean).join(" + "),dv=$("dt").value,add=0,seen={},dup=0;r.forEach(function(x){if(x.n in st.exp){dup++;return;}add++;st.exp[x.n]={g:gv,m:mv,d:dv,t:Date.now(),nt:""};});
+  if(!add){H.pop();upd();}save();$("exp").value="";msg("mExp","اتسجل "+add+" شحنة جديدة من "+r.length+(dup?" — اتجاهلت "+dup+" رقم مكرر وفضل القديم":"")+(window._rej?" — اتجاهلت "+window._rej+" رقم بصيغة غلط":"")+".");render();
 };
 function doSent(){
   var r=parse($("sent").value);
   if(!r.length){msg("mSent","مفيش أرقام اتقرت. اكتب رقم الشحنة والمحافظة.");return;}
-  var P=getS(),dv=$("sdt").value,b=[],seen={},dup=0;r.forEach(function(x){if(x.n in st.sent){dup++;return;}b.push(x.n);st.sent[x.n]={g:P.g,m:P.m,d:dv,t:Date.now()};});
+  snap("تسجيل اللي طلع");var P=getS(),dv=$("sdt").value,b=[],seen={},dup=0;r.forEach(function(x){if(x.n in st.sent){dup++;return;}b.push(x.n);st.sent[x.n]={g:P.g,m:P.m,d:dv,t:Date.now()};});
   
-  save();$("sent").value="";msg("mSent","اتسجل "+b.length+" شحنة جديدة طالعة"+(dup?" — اتجاهلت "+dup+" مكرر وفضل القديم":"")+(window._rej?" — اتجاهلت "+window._rej+" رقم بصيغة غلط":"")+".");render();
+  if(!b.length){H.pop();upd();}save();$("sent").value="";msg("mSent","اتسجل "+b.length+" شحنة جديدة طالعة"+(dup?" — اتجاهلت "+dup+" مكرر وفضل القديم":"")+(window._rej?" — اتجاهلت "+window._rej+" رقم بصيغة غلط":"")+".");render();
 };
+function snap(l){H.push({l:l,d:JSON.stringify({exp:st.exp,sent:st.sent,gn:st.gn||"",gnt:st.gnt||0})});if(H.length>20)H.shift();upd();}
+function upd(){var b=$("bBack");b.disabled=!H.length;b.textContent=H.length?"↩️ تراجع: "+H[H.length-1].l:"↩️ تراجع";}
+function back(){var h=H.pop();if(!h)return;var p=JSON.parse(h.d);st.exp=p.exp;st.sent=p.sent;st.gn=p.gn;st.gnt=p.gnt;$("gn").value=st.gn||"";save();upd();render();msg("mTools","اتراجعت عن: "+h.l+".");toast("اتراجعت عن: "+h.l);}
 function toast(t){var e=$("tt");e.textContent=t;e.className="toast on";clearTimeout(toast.h);toast.h=setTimeout(function(){e.className="toast";},2200);}
 function cp(t,ok){function fb(){var a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();var r=false;try{r=document.execCommand("copy");}catch(e){}a.remove();toast(r?ok:"النسخ مش شغال هنا");}
  try{navigator.clipboard.writeText(t).then(function(){toast(ok);},fb);}catch(e){fb();}}
@@ -224,7 +230,7 @@ $("bCopy").onclick=function(){
   cp(t,"اتنسخ الفاضل ("+l.length+")");
 };
 $("bCopyN").onclick=function(){var l=window._left||[];if(!l.length){msg("mTools","مفيش فاضل تنسخه.");return;}cp(l.map(function(x){return x.n;}).join("\n"),"اتنسخ "+l.length+" رقم");};
-function doClr(){st.sent={};st.hist=[];save();msg("mTools","اتمسح سجل اللي طلع.");render();};
+function doClr(){snap("مسح سجل اللي طلع");st.sent={};st.hist=[];save();msg("mTools","اتمسح سجل اللي طلع.");render();};
 var gs=$("gov"),ms=$("mrk");
 Object.keys(MAP).forEach(function(k){gs.add(new Option(k,k));});
 function fillM(){ms.innerHTML="";MAP[gs.value].concat(["__o"]).forEach(function(k){var l=document.createElement("label");l.className="chip pick";var c=document.createElement("input");c.type="checkbox";c.value=k;l.appendChild(c);l.appendChild(document.createTextNode(k==="__o"?"مركز آخر…":k));ms.appendChild(l);});$("mrkT").style.display="none";}
@@ -262,8 +268,9 @@ $("cY").onclick=function(){var f=pend;pend=null;$("cf").hidden=true;if(f)f();};
 $("cN").onclick=function(){pend=null;$("cf").hidden=true;toast("اتلغت العملية");};
 $("bExp").onclick=function(){var r=parse($("exp").value);if(!r.length){msg("mExp","مفيش أرقام بالصيغة الصحيحة (AEG + 10 أرقام)."+(window._rej?" اتجاهلت "+window._rej+" رقم.":""));return;}ask("تأكيد تسجيل DEA","هتسجّل "+nw(r,st.exp)+" رقم شحنة جديدة على "+gs.value+(r.length>nw(r,st.exp)?" (واتجاهل "+(r.length-nw(r,st.exp))+" مكرر)":"")+(window._rej?" (واتجاهل "+window._rej+" رقم بصيغة غلط، الصح هو AEG + 10 أرقام)":"")+".",doExp);};
 $("bSent").onclick=function(){var r=parse($("sent").value);if(!r.length){msg("mSent","مفيش أرقام بالصيغة الصحيحة (AEG + 10 أرقام)."+(window._rej?" اتجاهلت "+window._rej+" رقم.":""));return;}ask("تأكيد تسجيل اللي طلع","هتسجّل "+nw(r,st.sent)+" رقم شحنة جديدة كطالعة"+(r.length>nw(r,st.sent)?" (واتجاهل "+(r.length-nw(r,st.sent))+" مكرر)":"")+(window._rej?" (واتجاهل "+window._rej+" رقم بصيغة غلط، الصح هو AEG + 10 أرقام)":"")+".",doSent);};
-$("bUndo").onclick=function(){ask("تأكيد مسح اللي طلع","كل الشحنات المسجلة كطالعة هتتمسح ومفيش تراجع.",doClr,1);};
-$("bGn").onclick=function(){ask("تأكيد حفظ الملاحظات العامة","",function(){st.gn=$("gn").value;st.gnt=Date.now();save();toast("اتحفظت الملاحظات");});};
+$("bBack").onclick=back;
+$("bUndo").onclick=function(){ask("تأكيد مسح اللي طلع","كل الشحنات المسجلة كطالعة هتتمسح (وتقدر تتراجع طالما ما قفلتش الصفحة).",doClr,1);};
+$("bGn").onclick=function(){ask("تأكيد حفظ الملاحظات العامة","",function(){snap("حفظ الملاحظات");st.gn=$("gn").value;st.gnt=Date.now();save();toast("اتحفظت الملاحظات");});};
 $("result").onclick=function(e){
  var b=e.target.closest&&e.target.closest(".cg");
  if(b){var k=b.getAttribute("data-g");cp((window._left||[]).filter(function(x){return(x.g||"بدون محافظة")===k;}).map(function(x){return x.n;}).join("\n"),"اتنسخت أرقام "+k);return;}
@@ -276,21 +283,21 @@ function fillG(o){var s=$("mG"),ks=Object.keys(MAP);s.innerHTML="";if(o.g&&ks.in
 $("mG").onchange=fillD;
 $("mX").onclick=function(){$("md").hidden=true;};
 $("md").onclick=function(e){if(e.target===$("md"))$("md").hidden=true;};
-$("mSv").onclick=function(){var S=cmode==="sent"?st.sent:st.exp;if(!cur||!S[cur])return;var o=S[cur],g=$("mG").value,m=$("mM").value.trim(),nt=cmode==="sent"?(o.nt||""):$("mN").value.trim();if(g===(o.g||"")&&m===(o.m||"")&&nt===(o.nt||"")){toast("مفيش تعديلات");return;}ask("تأكيد حفظ التعديلات","الشحنة "+cur+": "+(g||"بدون محافظة")+(m?" - "+m:""),function(){o.g=g;o.m=m;o.nt=nt;save();$("md").hidden=true;toast("اتحفظت التعديلات");render();});};
+$("mSv").onclick=function(){var S=cmode==="sent"?st.sent:st.exp;if(!cur||!S[cur])return;var o=S[cur],g=$("mG").value,m=$("mM").value.trim(),nt=cmode==="sent"?(o.nt||""):$("mN").value.trim();if(g===(o.g||"")&&m===(o.m||"")&&nt===(o.nt||"")){toast("مفيش تعديلات");return;}ask("تأكيد حفظ التعديلات","الشحنة "+cur+": "+(g||"بدون محافظة")+(m?" - "+m:""),function(){snap("تعديل شحنة");o.g=g;o.m=m;o.nt=nt;save();$("md").hidden=true;toast("اتحفظت التعديلات");render();});};
 $("mCp").onclick=function(){if(cur)cp(cur,"اتنسخ الرقم");};
-$("mOk").onclick=function(){var n=cur,o=st.exp[n];if(!o)return;ask("تأكيد: الشحنة طلعت","هتتسجل "+n+" كطالعة.",function(){o.nt=$("mN").value.trim();o.g=$("mG").value;o.m=$("mM").value.trim();st.sent[n]={g:o.g,m:o.m,d:today(),t:Date.now()};save();$("md").hidden=true;toast("اتسجلت طالعة");render();});};
+$("mOk").onclick=function(){var n=cur,o=st.exp[n];if(!o)return;ask("تأكيد: الشحنة طلعت","هتتسجل "+n+" كطالعة.",function(){snap("تسجيل شحنة طالعة");o.nt=$("mN").value.trim();o.g=$("mG").value;o.m=$("mM").value.trim();st.sent[n]={g:o.g,m:o.m,d:today(),t:Date.now()};save();$("md").hidden=true;toast("اتسجلت طالعة");render();});};
 $("gn").value=st.gn||"";
 
 setInterval(render,60000);
 
 $("bExport").onclick=function(){var t=JSON.stringify({exp:st.exp,sent:st.sent,gn:st.gn||""}),b=$("bk");b.style.display="block";b.value=t;b.select();try{navigator.clipboard.writeText(t).then(function(){msg("mTools","النسخة اتنسخت. احفظها في ملاحظات أو ابعتها لنفسك.");},function(){msg("mTools","انسخ النص اللي ظهر واحفظه.");});}catch(e){msg("mTools","انسخ النص اللي ظهر واحفظه.");}};
-$("bImport").onclick=function(){var b=$("bk");if(window._okImp!==1&&b.style.display==="block"&&b.value.trim()){ask("تأكيد الاسترجاع","كل البيانات الحالية هتتستبدل بالنسخة الاحتياطية.",function(){window._okImp=1;$("bImport").onclick();window._okImp=0;},1);return;}if(b.style.display!=="block"||!b.value.trim()){b.style.display="block";b.value="";msg("mTools","الصق النسخة الاحتياطية في الخانة واضغط استرجاع تاني.");return;}try{var p=JSON.parse(b.value);if(!p||typeof p.exp!=="object"||typeof p.sent!=="object")throw 0;st={exp:mig(p.exp),sent:mig(p.sent),hist:[],gn:p.gn||"",gnt:Date.now()};$("gn").value=st.gn;save();b.value="";b.style.display="none";msg("mTools","اتسترجعت البيانات.");render();}catch(e){msg("mTools","النص ده مش نسخة صحيحة.");}};
+$("bImport").onclick=function(){var b=$("bk");if(window._okImp!==1&&b.style.display==="block"&&b.value.trim()){ask("تأكيد الاسترجاع","كل البيانات الحالية هتتستبدل بالنسخة الاحتياطية.",function(){window._okImp=1;$("bImport").onclick();window._okImp=0;},1);return;}if(b.style.display!=="block"||!b.value.trim()){b.style.display="block";b.value="";msg("mTools","الصق النسخة الاحتياطية في الخانة واضغط استرجاع تاني.");return;}try{var p=JSON.parse(b.value);if(!p||typeof p.exp!=="object"||typeof p.sent!=="object")throw 0;snap("استرجاع نسخة");st={exp:mig(p.exp),sent:mig(p.sent),hist:[],gn:p.gn||"",gnt:Date.now()};$("gn").value=st.gn;save();b.value="";b.style.display="none";msg("mTools","اتسترجعت البيانات.");render();}catch(e){msg("mTools","النص ده مش نسخة صحيحة.");}};
 $("bReset").onclick=function(){
   var b=$("bReset");
-  if(!window._okR){ask("تأكيد مسح كل البيانات","كل الشحنات والملاحظات هتتمسح نهائيًا ومفيش تراجع.",function(){window._okR=1;b.onclick();window._okR=0;},1);return;}
-  st={exp:{},sent:{},hist:[],gn:"",gnt:0};$("gn").value="";save();armed=false;b.textContent="ابدأ من الصفر";msg("mTools","اتمسح كل حاجة.");render();
+  if(!window._okR){ask("تأكيد مسح كل البيانات","كل الشحنات والملاحظات هتتمسح (وتقدر تتراجع طالما ما قفلتش الصفحة).",function(){window._okR=1;b.onclick();window._okR=0;},1);return;}
+  snap("مسح كل البيانات");st={exp:{},sent:{},hist:[],gn:"",gnt:0};$("gn").value="";save();armed=false;b.textContent="ابدأ من الصفر";msg("mTools","اتمسح كل حاجة.");render();
 };
-render();
+upd();render();
 })();
 </script>
 </body>
