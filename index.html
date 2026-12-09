@@ -86,7 +86,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div class="hint" style="margin-bottom:4px">تاريخ الخروج المفروض</div>
     <input class="s" type="date" id="dt">
     <textarea id="exp" placeholder="رقم شحنة في كل سطر (AEG + 10 أرقام)&#10;AEG3299186387&#10;AEG3299186388"></textarea>
-    <div class="row"><button id="bExp">احفظ في DEA</button></div>
+    <div class="row"><button id="bExp">احفظ في DEA</button><button class="sec" id="bXe">📂 ارفع Excel</button></div>
     <div class="msg" id="mExp"></div>
   </div>
   <div class="card">
@@ -99,7 +99,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div class="hint" style="margin-bottom:4px">تاريخ الطلوع</div>
     <input class="s" type="date" id="sdt">
     <textarea id="sent" placeholder="رقم شحنة في كل سطر (AEG + 10 أرقام)&#10;AEG3299186387&#10;AEG3299186388"></textarea>
-    <div class="row"><button id="bSent">سجّل اللي طلع</button></div>
+    <div class="row"><button id="bSent">سجّل اللي طلع</button><button class="sec" id="bXs">📂 ارفع Excel</button></div>
     <div class="msg" id="mSent"></div>
   </div>
 </div>
@@ -135,6 +135,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </main>
 <div class="md" id="md" hidden><div class="mc"><h2 id="mT"></h2><div class="hint" id="mI"></div><div class="hint" style="margin:6px 0 4px">المحافظة</div><select id="mG" style="width:100%;margin-bottom:8px"></select><div class="hint" style="margin-bottom:4px">المركز</div><input class="s" id="mM" list="dl" placeholder="اكتب أو اختار المركز"><datalist id="dl"></datalist><textarea id="mN" style="min-height:90px" placeholder="ملاحظة عن الشحنة دي (اختياري)"></textarea><div class="row"><button id="mOk">✔ طلعت</button><button class="sec" id="mCp">انسخ الرقم</button><button class="sec" id="mSv">احفظ التعديلات</button><button class="sec" id="mX">إغلاق</button></div></div></div>
 <div class="md" id="cf" hidden><div class="mc"><h2 id="cT" style="direction:rtl;text-align:right;font-family:inherit"></h2><div class="hint" id="cD"></div><div class="row"><button id="cY">تأكيد</button><button class="sec" id="cN">إلغاء</button></div></div></div>
+<input type="file" id="xf" accept=".xlsx,.xls,.csv" hidden>
 <div class="toast" id="tt"></div>
 
 <script>
@@ -287,6 +288,70 @@ $("mSv").onclick=function(){var S=cmode==="sent"?st.sent:st.exp;if(!cur||!S[cur]
 $("mCp").onclick=function(){if(cur)cp(cur,"اتنسخ الرقم");};
 $("mOk").onclick=function(){var n=cur,o=st.exp[n];if(!o)return;ask("تأكيد: الشحنة طلعت","هتتسجل "+n+" كطالعة.",function(){snap("تسجيل شحنة طالعة");o.nt=$("mN").value.trim();o.g=$("mG").value;o.m=$("mM").value.trim();st.sent[n]={g:o.g,m:o.m,d:today(),t:Date.now()};save();$("md").hidden=true;toast("اتسجلت طالعة");render();});};
 $("gn").value=st.gn||"";
+
+function fdate(v){
+  if(v instanceof Date&&!isNaN(v)){var d=new Date(v.getTime()+432e5);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+  var t=digits(String(v==null?"":v)),a=t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(a)return a[1]+"-"+("0"+a[2]).slice(-2)+"-"+("0"+a[3]).slice(-2);
+  a=t.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
+  if(a)return a[3]+"-"+("0"+a[2]).slice(-2)+"-"+("0"+a[1]).slice(-2);
+  return "";
+}
+function xlParse(aoa){
+  var res=[],seen={},gk=Object.keys(MAP),hi=-1,gi=-1,mi=-1,di=-1;
+  for(var i=0;i<Math.min(aoa.length,10)&&hi<0;i++){
+    aoa[i].forEach(function(c,j){var t=norm(String(c==null?"":c));if(!t)return;
+      if(t.indexOf("محافظه")>-1){if(gi<0)gi=j;}
+      else if(t.indexOf("مركز")>-1||t.indexOf("منطقه")>-1||t.indexOf("مدينه")>-1){if(mi<0)mi=j;}
+      else if(t.indexOf("تاريخ")>-1){if(di<0)di=j;}});
+    if(gi>-1||mi>-1||di>-1)hi=i;
+  }
+  aoa.forEach(function(row,ri){
+    if(ri<=hi)return;
+    var nums=[],g="",m="",d="",cells=[];
+    row.forEach(function(c,j){var raw=String(c==null?"":c),f=digits(raw).toUpperCase().match(/AEG\d{10}/g);if(f)f.forEach(function(x){nums.push(x);});else cells.push({c:c,j:j,t:norm(raw)});});
+    if(!nums.length)return;
+    if(gi>-1)g=String(row[gi]==null?"":row[gi]).trim();
+    if(mi>-1)m=String(row[mi]==null?"":row[mi]).trim();
+    if(di>-1)d=fdate(row[di]);
+    if(!g)cells.forEach(function(x){if(g||!x.t)return;gk.forEach(function(k){if(!g&&x.t.indexOf(norm(k))>-1)g=k;});});
+    if(!m)cells.forEach(function(x){if(m||!x.t||x.t===norm(g))return;gk.forEach(function(k){MAP[k].forEach(function(c){if(!m&&x.t===norm(c)){m=c;if(!g)g=k;}});});});
+    if(!d)cells.forEach(function(x){if(!d)d=fdate(x.c);});
+    nums.forEach(function(n){if(seen[n])return;seen[n]=1;res.push({n:n,g:g,m:m,d:d});});
+  });
+  return res;
+}
+var xmode="exp";
+function xlGo(list,mode){
+  var S=mode==="sent"?st.sent:st.exp,mid=mode==="sent"?"mSent":"mExp",fresh=list.filter(function(x){return !(x.n in S);}),
+      nog=fresh.filter(function(x){return !x.g;}).length,gv={};
+  fresh.forEach(function(x){var k=x.g||"بدون محافظة";gv[k]=(gv[k]||0)+1;});
+  var gtxt=Object.keys(gv).map(function(k){return k+" ("+gv[k]+")";}).join("، ");
+  if(!fresh.length){msg(mid,"لقيت "+list.length+" شحنة في الملف بس كلهم مسجلين قبل كده.");return;}
+  ask("تأكيد استيراد من Excel","لقيت "+list.length+" شحنة في الملف: "+fresh.length+" جديدة"+(list.length>fresh.length?" و"+(list.length-fresh.length)+" مكررة (هتتجاهل)":"")+". "+gtxt+(nog?". "+nog+" منهم من غير محافظة معروفة.":"."),function(){
+    var T=mode==="sent"?st.sent:st.exp,dd=mode==="sent"?$("sdt").value:$("dt").value;
+    snap(mode==="sent"?"استيراد اللي طلع من Excel":"استيراد DEA من Excel");
+    fresh.forEach(function(x){var o={g:x.g,m:x.m,d:x.d||dd,t:Date.now()};if(mode!=="sent")o.nt="";T[x.n]=o;});
+    save();render();msg(mid,"اتسجل "+fresh.length+" شحنة من ملف Excel.");
+  });
+}
+$("bXe").onclick=function(){xmode="exp";$("xf").click();};
+$("bXs").onclick=function(){xmode="sent";$("xf").click();};
+$("xf").onchange=function(){
+  var f=this.files[0],mid=xmode==="sent"?"mSent":"mExp";this.value="";
+  if(!f)return;
+  if(!window.XLSX){msg(mid,"مكتبة Excel مااتحملتش. حدّث الصفحة وجرّب تاني.");return;}
+  var fr=new FileReader();
+  fr.onload=function(){
+    try{
+      var wb=XLSX.read(fr.result,{type:"array",cellDates:true}),all=[],seen={};
+      wb.SheetNames.forEach(function(n){xlParse(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:""})).forEach(function(x){if(!seen[x.n]){seen[x.n]=1;all.push(x);}});});
+      if(!all.length){msg(mid,"ما لقيتش أرقام شحنات بصيغة AEG + 10 أرقام في الملف.");return;}
+      xlGo(all,xmode);
+    }catch(e){msg(mid,"مقدرتش أقرا الملف ده.");}
+  };
+  fr.readAsArrayBuffer(f);
+};
 
 setInterval(render,60000);
 
